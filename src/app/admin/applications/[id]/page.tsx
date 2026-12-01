@@ -108,25 +108,46 @@ export default function ApplicationDetail() {
     setAllReviewers(data || []);
   }, []);
 
+  const saveApplicationStatus = async (nextStatus: string, adminNotes?: string) => {
+    const { data, error } = await database
+      .from('applications')
+      .update({ status: nextStatus, ...(adminNotes === undefined ? {} : { admin_notes: adminNotes }) })
+      .eq('id', applicationId)
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    setApplication((prev) => prev ? {
+      ...prev,
+      status: data.status,
+      admin_notes: data.admin_notes,
+      updated_at: data.updated_at,
+    } : prev);
+    setStatus(data.status);
+  };
+
   const handleAssign = async () => {
     if (!assignReviewerId) return;
     setAssigning(true);
+    setError(null);
+    setNotice(null);
     try {
       const { error: insErr } = await database.from('application_assignments').insert([
         { application_id: applicationId, reviewer_id: assignReviewerId },
       ]);
-      if (insErr) throw insErr;
-      // Auto-set app status to under_review
-      if (application && application.status === 'submitted') {
-        await database
-          .from('applications')
-          .update({ status: 'under_review', updated_at: new Date().toISOString() })
-          .eq('id', applicationId);
-        setApplication((prev: ApplicationData | null) => prev ? { ...prev, status: 'under_review' } : prev);
-        setStatus('under_review');
-      }
+      if (insErr) throw new Error(insErr.message);
       setAssignReviewerId('');
       await fetchAssignments();
+
+      if (application && application.status === 'submitted') {
+        try {
+          await saveApplicationStatus('under_review');
+        } catch (err) {
+          console.error('Status update after assigning reviewer failed:', err);
+          setError('Reviewer assigned. To retry the status update, select Under Review and click Save Changes.');
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to assign reviewer');
     } finally {
@@ -141,20 +162,26 @@ export default function ApplicationDetail() {
 
   const handleResetAssignment = async (assignmentId: string) => {
     if (!confirm('Reset this reviewer\'s assessment? Their scores and comments will be cleared and they can re-submit.')) return;
-    await database
+    setError(null);
+    setNotice(null);
+    const { error: resetError } = await database
       .from('application_assignments')
       .update({ review_status: 'pending', review_comments: null, reviewed_at: null })
       .eq('id', assignmentId);
-    // If the application was approved/rejected, bump it back to under_review
-    if (application && (application.status === 'approved' || application.status === 'rejected')) {
-      await database
-        .from('applications')
-        .update({ status: 'under_review', updated_at: new Date().toISOString() })
-        .eq('id', applicationId);
-      setApplication((prev: ApplicationData | null) => prev ? { ...prev, status: 'under_review' } : prev);
-      setStatus('under_review');
+    if (resetError) {
+      setError(resetError.message);
+      return;
     }
     await fetchAssignments();
+
+    if (application && (application.status === 'approved' || application.status === 'rejected')) {
+      try {
+        await saveApplicationStatus('under_review');
+      } catch (err) {
+        console.error('Status update after resetting assessment failed:', err);
+        setError('Assessment reset. To retry the status update, select Under Review and click Save Changes.');
+      }
+    }
   };
 
   useEffect(() => {
@@ -337,34 +364,15 @@ export default function ApplicationDetail() {
     if (!application) return;
     
     setSaving(true);
+    setError(null);
     setNotice(null);
     try {
-      const { error: updateError } = await database
-        .from('applications')
-        .update({ 
-          status,
-          admin_notes: notes,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', applicationId);
-
-      if (updateError) {
-        console.error('Database update error:', {
-          message: updateError.message,
-          code: updateError.code,
-          details: (updateError as any).details,
-          hint: (updateError as any).hint
-        });
-        throw updateError;
-      }
-
+      await saveApplicationStatus(status, notes);
+      setNotice('Changes saved.');
       if (status === 'approved') {
         const message = await provisionCompanyLogin(false);
         setNotice(message);
       }
-      
-      setApplication({ ...application, status, admin_notes: notes });
-      setError(null);
     } catch (err) {
       console.error('Save error:', err);
       setError(err instanceof Error ? err.message : 'Failed to save changes');

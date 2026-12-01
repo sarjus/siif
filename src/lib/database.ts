@@ -227,10 +227,7 @@ export const incubationApi = {
   async updateApplicationStatus(id: string, status: string, notes?: string) {
     const { data, error } = await database
       .from('applications')
-      .update({ 
-        status,
-        updated_at: new Date().toISOString()
-      })
+      .update({ status })
       .eq('id', id)
       .select();
     
