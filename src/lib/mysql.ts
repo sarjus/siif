@@ -249,6 +249,19 @@ const normalizeValue = (value: unknown, column: Column) => {
   return value;
 };
 
+const readColumnValue = (table: string, column: string, value: unknown) => {
+  // MariaDB returns these JSON columns as text, while MySQL returns parsed values.
+  if (table === 'applications' && (column === 'sector_domain' || column === 'services_expected') && typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) return parsed;
+    } catch {
+      return value;
+    }
+  }
+  return value;
+};
+
 export const executeMysqlQuery = async (
   query: MysqlQueryInput,
   user: AppUser | null = null
@@ -476,7 +489,9 @@ export const executeMysqlQuery = async (
       let child = instances.get(String(relatedId));
       if (!child) {
         child = {};
-        for (const field of relation.fields) child[field] = row[`__${relation.alias}__${field}`];
+        for (const field of relation.fields) {
+          child[field] = readColumnValue(relation.name, field, row[`__${relation.alias}__${field}`]);
+        }
         instances.set(String(relatedId), child);
         if (relation.many) {
           const current = (parent[relation.name] || []) as Record<string, unknown>[];
@@ -495,9 +510,11 @@ export const executeMysqlQuery = async (
       if (!result) {
         result = {};
         rootRows.set(rowId, result);
-      for (const [key, value] of Object.entries(row)) {
-        if (key.startsWith('__main__')) result[key.slice(8)] = value;
-      }
+        for (const [key, value] of Object.entries(row)) {
+          if (!key.startsWith('__main__')) continue;
+          const field = key.slice(8);
+          result[field] = readColumnValue(query.table, field, value);
+        }
       }
       for (const relation of relationMetadata) buildRelation(result, relation, row);
     }

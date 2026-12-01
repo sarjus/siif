@@ -231,7 +231,7 @@ export default function ReviewerDashboard() {
                     Stage: {a.applications.stage_of_startup}
                   </p>
                 )}
-                {a.applications?.sector_domain && a.applications.sector_domain.length > 0 && (
+                {Array.isArray(a.applications?.sector_domain) && a.applications.sector_domain.length > 0 && (
                   <p style={{ fontSize: '12px', color: '#8A8A8A', marginBottom: '8px' }}>
                     Sector: {a.applications.sector_domain.join(', ')}
                   </p>

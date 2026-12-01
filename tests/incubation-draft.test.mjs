@@ -19,6 +19,60 @@ const loadModule = async (path, mocks = {}) => {
   return exports;
 };
 
+test('decodes application options returned as JSON text by MariaDB, including reviewer assignments', async (t) => {
+  for (const key of ['MYSQL_HOST', 'MYSQL_USER', 'MYSQL_DATABASE']) {
+    const original = process.env[key];
+    process.env[key] = 'test';
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+  }
+
+  const columns = {
+    applications: ['id', 'business_name', 'sector_domain', 'services_expected'],
+    application_assignments: ['id', 'application_id', 'reviewer_id', 'assigned_at', 'review_status'],
+  };
+  const pool = {
+    async execute(sql, params) {
+      if (sql.includes('INFORMATION_SCHEMA.COLUMNS')) {
+        return [columns[params[0]].map((name) => ({ COLUMN_NAME: name, DATA_TYPE: 'longtext' }))];
+      }
+      if (sql.includes('JOIN `applications`')) {
+        return [[{
+          __main__id: 'test-assignment',
+          __main__review_status: 'pending',
+          __rel0__id: 'test-application',
+          __rel0__business_name: 'Test startup',
+          __rel0__sector_domain: '["Software","Education"]',
+        }]];
+      }
+      return [[{
+        __main__id: 'test-application',
+        __main__business_name: 'Test startup',
+        __main__sector_domain: ['Software', 'Education'],
+        __main__services_expected: '["Lab access"]',
+      }]];
+    },
+  };
+
+  const mysqlClient = await loadModule('../src/lib/mysql-client.ts');
+  const { createMysqlClient } = await loadModule('../src/lib/mysql.ts', {
+    'server-only': {},
+    '@/lib/mysql-client': mysqlClient,
+    'mysql2/promise': { createPool: () => pool },
+  });
+  const database = createMysqlClient();
+  const assignment = await database.from('application_assignments')
+    .select('*, applications(business_name, sector_domain)').single();
+  assert.equal(assignment.error, null);
+  assert.equal(assignment.data.applications.sector_domain.join(', '), 'Software, Education');
+  const application = await database.from('applications').select('*').single();
+  assert.equal(application.error, null);
+  assert.deepEqual(application.data.sector_domain, ['Software', 'Education']);
+  assert.deepEqual(application.data.services_expected, ['Lab access']);
+});
+
 test('creates, updates, and submits a draft using the same application ID and MySQL-managed timestamps', async (t) => {
   const mysqlClient = await loadModule('../src/lib/mysql-client.ts');
   const { incubationApi } = await loadModule('../src/lib/database.ts', {
