@@ -70,7 +70,7 @@ export const incubationApi = {
       if (applicationId) {
         const result = await database
           .from('applications')
-          .update({ ...formData, updated_at: new Date().toISOString() })
+          .update(formData)
           .eq('id', applicationId)
           .select();
         data = result.data;
@@ -96,7 +96,7 @@ export const incubationApi = {
         throw new Error(`Database error: ${error?.message || JSON.stringify(error)}`);
       }
       
-      console.log('Form submitted successfully:', data);
+      if (!data?.[0]?.id) throw new Error('The application could not be submitted. Please try again.');
       return data;
     } catch (err) {
       console.error('Submission error caught:', err);
@@ -124,7 +124,7 @@ export const incubationApi = {
       .eq('application_id', applicationId)
       .eq('application_phone', mobilePhone);
 
-    if (deleteError) throw deleteError;
+    if (deleteError) throw new Error('Could not save application references. Please try again.');
 
     if (references.length === 0) return [];
 
@@ -134,29 +134,24 @@ export const incubationApi = {
       .eq('application_phone', mobilePhone)
       .select();
 
-    if (error) throw error;
+    if (error) throw new Error('Could not save application references. Please try again.');
     return data;
   },
 
   // Save draft application (insert new or update existing)
   async saveDraft(formData: Record<string, unknown>, applicationId?: string) {
-    if (applicationId) {
-      const { data, error } = await database
-        .from('applications')
-        .update({ ...formData, status: 'draft', updated_at: new Date().toISOString() })
-        .eq('id', applicationId)
-        .select();
+    const values = { ...formData, status: 'draft' };
+    const applications = database.from('applications');
+    const { data, error } = await (applicationId
+      ? applications.update(values).eq('id', applicationId)
+      : applications.insert([values])
+    ).select();
 
-      if (error) throw error;
-      return data;
+    if (error) {
+      console.error('Failed to save incubation draft:', error.message);
+      throw new Error('Failed to save draft. Please try again.');
     }
-
-    const { data, error } = await database
-      .from('applications')
-      .insert([{ ...formData, status: 'draft' }])
-      .select();
-
-    if (error) throw error;
+    if (!data?.[0]?.id) throw new Error('The draft could not be saved. Please try again.');
     return data;
   },
 

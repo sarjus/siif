@@ -327,6 +327,7 @@ export default function IncubationForm() {
   const [formData, setFormData] = useState<FormData>(initialFormData);
 
   const [submitted, setSubmitted] = useState(false);
+  const [submissionEmailSent, setSubmissionEmailSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [applicationId, setApplicationId] = useState<string | null>(null);
@@ -399,7 +400,7 @@ export default function IncubationForm() {
     applicationNumber: string;
     status: 'draft' | 'submitted';
   }) => {
-    if (!formData.email) return;
+    if (!formData.email) return false;
 
     try {
       const response = await fetch('/api/notifications/application-email', {
@@ -416,12 +417,12 @@ export default function IncubationForm() {
         }),
       });
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({ error: 'Email API failed' }));
-        throw new Error(data.error || 'Unable to send email notification');
-      }
+      if (!response.ok) return false;
+      const result = await response.json();
+      return result.sent === true;
     } catch (emailError) {
       console.error('Email notification failed:', emailError);
+      return false;
     }
   };
 
@@ -498,18 +499,20 @@ export default function IncubationForm() {
       const draftData = toSubmissionData(formData, 'draft');
       const result = await incubationApi.saveDraft(draftData, applicationId || undefined);
 
-      if (result && result[0]) {
-        const appId = result[0].id;
-        const formattedApplicationNumber = formatApplicationNumber(appId);
-        setApplicationId(appId);
-        setLookupApplicationNumber(formattedApplicationNumber);
-        await incubationApi.replaceReferences(appId, buildReferencesPayload(appId), formData.mobilePhone);
-        await sendApplicationEmail({
-          applicationNumber: formattedApplicationNumber,
-          status: 'draft',
-        });
-        setNotice(`Draft saved successfully. Your Application Number is ${formattedApplicationNumber}. A confirmation email has been sent.`);
-      }
+      const appId = result[0].id;
+      const formattedApplicationNumber = formatApplicationNumber(appId);
+      setApplicationId(appId);
+      setLookupApplicationNumber(formattedApplicationNumber);
+      await incubationApi.replaceReferences(appId, buildReferencesPayload(appId), formData.mobilePhone);
+
+      const emailSent = await sendApplicationEmail({
+        applicationNumber: formattedApplicationNumber,
+        status: 'draft',
+      });
+      const emailNotice = emailSent
+        ? ' A confirmation email has been sent.'
+        : formData.email ? ' Confirmation email was unavailable. Keep this number to resume your draft.' : '';
+      setNotice(`Draft saved successfully. Your Application Number is ${formattedApplicationNumber}.${emailNotice}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save draft. Please try again.');
     } finally {
@@ -538,18 +541,14 @@ export default function IncubationForm() {
 
       const submissionData = toSubmissionData(formData, 'submitted');
       const result = await incubationApi.submitApplication(submissionData, applicationId || undefined);
-      console.log('Application submitted successfully:', result);
-      
-      if (result && result[0]) {
-        const appId = result[0].id;
-        const formattedApplicationNumber = formatApplicationNumber(appId);
-        setApplicationId(appId);
-        await incubationApi.replaceReferences(appId, buildReferencesPayload(appId), formData.mobilePhone);
-        await sendApplicationEmail({
-          applicationNumber: formattedApplicationNumber,
-          status: 'submitted',
-        });
-      }
+      const appId = result[0].id;
+      const formattedApplicationNumber = formatApplicationNumber(appId);
+      setApplicationId(appId);
+      await incubationApi.replaceReferences(appId, buildReferencesPayload(appId), formData.mobilePhone);
+      setSubmissionEmailSent(await sendApplicationEmail({
+        applicationNumber: formattedApplicationNumber,
+        status: 'submitted',
+      }));
       
       setSubmitted(true);
       setSubmitting(false);
@@ -631,7 +630,9 @@ export default function IncubationForm() {
                 fontSize: '13px'
               }}
             >
-              A confirmation email will be sent to {formData.email}
+              {submissionEmailSent
+                ? `A confirmation email has been sent to ${formData.email}.`
+                : 'Confirmation email was unavailable. Keep your application number to check your status.'}
             </p>
           </div>
         </Card>

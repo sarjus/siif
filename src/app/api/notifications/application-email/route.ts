@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ sent: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to send email.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error('Application email notification failed:', error);
+    return NextResponse.json({ error: 'Unable to send application email.' }, { status: 500 });
   }
 }
