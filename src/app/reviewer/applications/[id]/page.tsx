@@ -384,20 +384,29 @@ export default function ReviewerApplicationPage() {
 
   const handleSave = async (finalSubmit = false) => {
     if (!assignmentId) return;
+    setError(null);
     setSaving(true); setSaved(false); setSubmitted(false);
     try {
       const payload = { ...review, __structured: true };
       const newStatus = finalSubmit ? 'completed' : (reviewStatus === 'pending' ? 'in_progress' : reviewStatus);
-      const { error: updateErr } = await database
+      const { data: savedReview, error: updateErr } = await database
         .from('application_assignments')
         .update({
           review_status: newStatus,
           review_comments: JSON.stringify(payload),
-          reviewed_at: finalSubmit ? new Date().toISOString() : null,
+          ...(finalSubmit ? { reviewed_at: new Date().toISOString() }
+            : newStatus === 'completed' ? {} : { reviewed_at: null }),
         })
-        .eq('id', assignmentId);
-      if (updateErr) throw updateErr;
-      setReviewStatus(newStatus);
+        .eq('id', assignmentId)
+        .select()
+        .single();
+      if (updateErr) {
+        console.error('Failed to save review:', updateErr.code || updateErr.message);
+        throw new Error(updateErr.code === 'PGRST116'
+          ? 'This review assignment is no longer available. Reload the page to check your assignments.'
+          : 'Failed to save review. Please try again.');
+      }
+      setReviewStatus(savedReview.review_status);
       if (finalSubmit) {
         setSubmitted(true);
       } else {

@@ -242,6 +242,11 @@ const accessPredicate = (table: string, user: AppUser, values: ExecuteValues[], 
 
 const normalizeValue = (value: unknown, column: Column) => {
   if (value === undefined) return null;
+  if ((column.DATA_TYPE === 'datetime' || column.DATA_TYPE === 'timestamp')
+    && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
+    const date = new Date(value);
+    if (Number.isFinite(date.getTime()) && date.toISOString() === value) return date;
+  }
   if (column.DATA_TYPE === 'json' && value !== null && typeof value !== 'string') return JSON.stringify(value);
   if (typeof value === 'object' && value !== null && !(value instanceof Date) && !Buffer.isBuffer(value)) {
     return JSON.stringify(value);
