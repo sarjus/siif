@@ -42,6 +42,7 @@ const navSections = [
       { label: 'Dashboard', href: '/admin/dashboard', description: 'System overview', icon: LayoutGrid },
       { label: 'Applications', href: '/admin/applications', description: 'Track & manage submissions', icon: ClipboardList },
       { label: 'Reviewers', href: '/admin/reviewers', description: 'Manage reviewer accounts', icon: UsersRound },
+      { label: 'Consolidated Reviews', href: '/admin/review-summary', description: 'Compare company assessments', icon: FileChartColumn },
       { label: 'Incubatee Directory', href: '/admin/incubatees', description: 'Verify incubatee profiles', icon: ContactRound },
     ],
   },
@@ -82,6 +83,7 @@ const navSections = [
 
 const modulePalettes: Record<string, IconPalette> = {
   '/admin/applications': 'innovation', '/admin/incubatees': 'innovation',
+  '/admin/review-summary': 'innovation',
   '/admin/fee-management/invoices': 'payments', '/admin/fee-management/payments': 'payments',
   '/admin/fee-management/receipts': 'payments', '/admin/fee-management/deposits': 'finance',
   '/admin/fee-management/transactions': 'finance', '/admin/staff-payments': 'finance',

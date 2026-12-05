@@ -101,20 +101,10 @@ export default function RecordDepositPage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || 'Failed to record deposit');
 
-      // Auto-download receipt
-      downloadReceiptPdf({
-        receiptNumber: payload.receipt.receiptNumber,
-        receiptDate: payload.receipt.receiptDate,
-        companyName: payload.receipt.companyName,
-        collectionType: payload.receipt.collectionType,
-        depositReference: payload.receipt.depositReference,
-        amountPaid: payload.receipt.amountPaid,
-        paymentMode: PAYMENT_MODE_OPTIONS.find((m) => m.value === payload.receipt.paymentMode)?.label || payload.receipt.paymentMode,
-        transactionReference: payload.receipt.transactionReference,
-        receivedBy: payload.receipt.receivedBy,
-      });
-
       setNotice('Deposit transaction recorded successfully.');
+      void downloadReceiptPdf(payload.receipt.receiptNumber).catch(() => {
+        setError('The deposit was recorded. Download the PDF again from Receipts.');
+      });
       setForm({ ...form, amount: '', transactionReference: '', remarks: '' });
       await loadData();
     } catch (err) {

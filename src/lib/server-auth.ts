@@ -149,9 +149,11 @@ export const clearSessionCookie = (response: NextResponse) => {
   });
 };
 
-const readSessionToken = (request: NextRequest) => request.cookies.get(SESSION_COOKIE_NAME)?.value;
+type SessionRequest = { cookies: Pick<NextRequest['cookies'], 'get'> };
 
-export const getRequestUser = async (request: NextRequest): Promise<AppUser | null> => {
+const readSessionToken = (request: SessionRequest) => request.cookies.get(SESSION_COOKIE_NAME)?.value;
+
+export const getRequestUser = async (request: SessionRequest): Promise<AppUser | null> => {
   const token = readSessionToken(request);
   if (!token) return null;
   const tokenHash = createHash('sha256').update(token).digest('hex');

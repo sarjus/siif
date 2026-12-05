@@ -294,7 +294,7 @@ export default function TransactionsPage() {
                       <td className="px-4 py-4 text-sm text-[#4A4A4A]">{t.status}</td>
                       <td className="px-4 py-4">
                         <div className="flex flex-wrap gap-2">
-                          <button onClick={() => downloadReceiptPdf({ receiptNumber: t.receipt_number, receiptDate: t.collection_date, companyName: t.applications?.business_name || t.applications?.email || 'Company', collectionType: t.collection_type.replace(/_/g, ' '), invoiceNumber: t.incubation_fee_invoices?.invoice_number || null, billingMonth: t.incubation_fee_invoices?.billing_month ? formatBillingMonth(t.incubation_fee_invoices.billing_month) : null, depositReference: t.deposit_id, amountPaid: t.amount_collected, paymentMode: t.payment_mode.replace(/_/g, ' '), transactionReference: t.transaction_reference || null, receivedBy: t.collected_by || null })} className="rounded-lg bg-[#2AA0D3] px-3 py-1 text-xs font-semibold text-white">Receipt</button>
+                          <button onClick={() => downloadReceiptPdf(t.receipt_number).catch(() => setError('Could not download the receipt. Please try again.'))} className="rounded-lg bg-[#2AA0D3] px-3 py-1 text-xs font-semibold text-white">Receipt</button>
                           <button onClick={() => startEdit(t)} className="rounded-lg border border-[#FF3B3B] px-3 py-1 text-xs font-semibold text-[#FF3B3B]"><ActionIcon name="edit" />Edit</button>
                           <button onClick={() => handleDelete(t)} className="rounded-lg border border-[#D32F2F] px-3 py-1 text-xs font-semibold text-[#D32F2F]"><ActionIcon name="delete" />Delete</button>
                         </div>

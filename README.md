@@ -28,6 +28,10 @@ photos are stored on the local filesystem.
 The MySQL schema creates a fresh database and default ledger categories. It does
 not import or recover application, fee, or user records from the previous
 database. Existing users must create accounts or receive new passwords.
+
+For an existing database, apply [`receipt_verification_migration.sql`](./receipt_verification_migration.sql)
+before deploying receipt verification. The first download of each existing receipt assigns
+its verification code without changing its receipt number.
 The admin bootstrap command is only for the first administrator and refuses to
 run once an active admin account exists.
 

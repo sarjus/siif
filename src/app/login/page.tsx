@@ -8,6 +8,7 @@ import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { database } from '@/lib/database';
 import type { AppUser } from '@/lib/auth-types';
+import { isReceiptCode, receiptVerificationPath } from '@/lib/receipt-verification';
 
 interface ApprovedCompany {
   id: string;
@@ -96,7 +97,10 @@ function LoginContent() {
       await database.auth.signOut();
       throw new Error('This account does not have portal access.');
     }
-    router.push('/admin/dashboard');
+    const receiptCode = searchParams.get('verifyReceipt');
+    router.push(receiptCode === null ? '/admin/dashboard' : isReceiptCode(receiptCode)
+      ? `${receiptVerificationPath}?code=${receiptCode}`
+      : receiptVerificationPath);
     router.refresh();
   };
 

@@ -232,6 +232,7 @@ CREATE TABLE IF NOT EXISTS company_deposits (
 CREATE TABLE IF NOT EXISTS fee_collections (
   id CHAR(36) NOT NULL PRIMARY KEY,
   receipt_number VARCHAR(80) NULL,
+  verification_code CHAR(24) CHARACTER SET ascii COLLATE ascii_bin NULL,
   company_id CHAR(36) NOT NULL,
   collection_type VARCHAR(40) NOT NULL,
   invoice_id CHAR(36) NULL,
@@ -246,6 +247,7 @@ CREATE TABLE IF NOT EXISTS fee_collections (
   status VARCHAR(30) NOT NULL DEFAULT 'recorded',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_receipt_number (receipt_number),
+  UNIQUE KEY uq_receipt_verification_code (verification_code),
   INDEX idx_collections_company (company_id),
   INDEX idx_collections_type_date (collection_type, collection_date),
   INDEX idx_collections_invoice (invoice_id),

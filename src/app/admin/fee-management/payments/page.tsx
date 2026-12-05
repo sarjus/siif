@@ -21,7 +21,6 @@ import {
   PAYMENT_MODE_OPTIONS,
   PaymentMode,
 } from '@/lib/fee-management';
-import { loadLogoForPdf } from '@/lib/pdf-logo';
 type Company = { id: string; business_name: string | null; email: string; };
 
 type InvoiceWithCompany = InvoiceRecord & { applications?: { business_name: string | null; email: string } | null };
@@ -155,10 +154,12 @@ export default function RecordPaymentPage() {
 
   const handleDownloadReceipt = async () => {
     if (!latestReceipt) return;
-    type ReceiptDetails = Parameters<typeof downloadReceiptPdf>[0];
-    const receipt = latestReceipt as unknown as ReceiptDetails;
-    const logoDataUrl = await loadLogoForPdf();
-    downloadReceiptPdf({ ...receipt, logoDataUrl });
+    setError(null);
+    try {
+      await downloadReceiptPdf(String(latestReceipt.receiptNumber));
+    } catch {
+      setError('Could not download the receipt. Please try again.');
+    }
   };
 
   const handleLogout = async () => {

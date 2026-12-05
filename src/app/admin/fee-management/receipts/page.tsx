@@ -6,11 +6,12 @@ import { ActionIcon } from '@/components/icons/icon';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { database, getSafeSession, getAuthHeaders } from '@/lib/database';
 import AdminShell from '@/components/AdminShell';
 import { Card } from '@/components/ui/card';
 import { downloadReceiptPdf, formatBillingMonth, formatCurrency } from '@/lib/fee-management';
-import { loadLogoForPdf } from '@/lib/pdf-logo';
+import { receiptVerificationPath } from '@/lib/receipt-verification';
 
 export default function ReceiptsPage() {
   const router = useRouter();
@@ -73,26 +74,13 @@ export default function ReceiptsPage() {
     });
   }, [collections, search, typeFilter]);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleDownload = async (collection: any) => {
-    const logoDataUrl = await loadLogoForPdf();
-
-    downloadReceiptPdf({
-      receiptNumber: collection.receipt_number,
-      receiptDate: collection.collection_date,
-      companyName: collection.applications?.business_name || collection.applications?.email || 'Company',
-      collectionType: String(collection.collection_type || '').replace(/_/g, ' '),
-      invoiceNumber: collection.incubation_fee_invoices?.invoice_number || null,
-      billingMonth: collection.incubation_fee_invoices?.billing_month
-        ? formatBillingMonth(collection.incubation_fee_invoices.billing_month)
-        : null,
-      depositReference: collection.deposit_id || null,
-      amountPaid: collection.amount_collected,
-      paymentMode: String(collection.payment_mode || '').replace(/_/g, ' '),
-      transactionReference: collection.transaction_reference || null,
-      receivedBy: collection.collected_by || null,
-      logoDataUrl,
-    });
+  const handleDownload = async (receiptNumber: string) => {
+    setError(null);
+    try {
+      await downloadReceiptPdf(receiptNumber);
+    } catch {
+      setError('Could not download the receipt. Please try again.');
+    }
   };
 
   const handleLogout = async () => {
@@ -103,7 +91,8 @@ export default function ReceiptsPage() {
   if (loading) return <div className="min-h-screen flex items-center justify-center"><FeedbackIcon kind="loading" />Loading...</div>;
 
   return (
-    <AdminShell title="Receipts" subtitle="Download, print, and reprint payment receipts" userEmail={userEmail} onLogout={handleLogout}>
+    <AdminShell title="Receipts" subtitle="Download, print, and reprint payment receipts" userEmail={userEmail} onLogout={handleLogout}
+      headerActions={<Link href={receiptVerificationPath} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">Verify Receipt</Link>}>
       {error && <div className="mb-6 rounded-lg bg-[#FFE5E5] p-4 text-sm text-[#D32F2F]"><FeedbackIcon kind="error" />{error}</div>}
 
       {/* Search + Filter — same style as invoice page */}
@@ -169,7 +158,7 @@ export default function ReceiptsPage() {
                     <td className="px-4 py-4 text-sm text-[#4A4A4A]">{collection.collection_date}</td>
                     <td className="px-4 py-4">
                       <button
-                        onClick={() => handleDownload(collection)}
+                        onClick={() => handleDownload(collection.receipt_number)}
                         className="rounded-lg bg-[#2AA0D3] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2289b5]"
                       >
                         <ActionIcon name="download" />

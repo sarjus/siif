@@ -314,7 +314,7 @@ export default function CompanyPaymentsPage() {
                     <td className="px-4 py-4 text-sm text-[#4A4A4A]">{collection.collection_date}</td>
                     <td className="px-4 py-4 text-sm text-[#4A4A4A]">{formatCurrency(collection.amount_collected)}</td>
                     <td className="px-4 py-4 text-sm text-[#4A4A4A]">{collection.transaction_reference || '-'}</td>
-                    <td className="px-4 py-4"><button onClick={() => downloadReceiptPdf({ receiptNumber: collection.receipt_number, receiptDate: collection.collection_date, companyName: company?.business_name || company?.email || 'Company', collectionType: collection.collection_type.replace(/_/g, ' '), invoiceNumber: collection.incubation_fee_invoices?.invoice_number || null, billingMonth: collection.incubation_fee_invoices?.billing_month ? formatBillingMonth(collection.incubation_fee_invoices.billing_month) : null, depositReference: collection.deposit_id, amountPaid: collection.amount_collected, paymentMode: collection.payment_mode.replace(/_/g, ' '), transactionReference: collection.transaction_reference || null, receivedBy: collection.collected_by || null })} className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AA0D3] px-3 py-1.5 text-xs font-semibold text-white"><Download className="size-3.5" />Receipt</button></td>
+                    <td className="px-4 py-4"><button onClick={() => downloadReceiptPdf(collection.receipt_number).catch(() => setError('Could not download the receipt. Please try again.'))} className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AA0D3] px-3 py-1.5 text-xs font-semibold text-white"><Download className="size-3.5" />Receipt</button></td>
                   </tr>
                 ))}
               </tbody>
